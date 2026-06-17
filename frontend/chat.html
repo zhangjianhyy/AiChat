@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI客服系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@0.21.4/dist/axios.min.js"></script>
+    <link rel="icon" type="image/png" href="icon.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: #1a365d;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+
+        #app {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* 防止整个应用产生滚动条 */
+        }
+
+        .header {
+            background-color: #0d213f;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: background-color 0.3s;
+        }
+
+        .nav-links a:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .nav-links a.active {
+            background-color: #4299e1;
+        }
+
+        /* 页面切换样式已移除，使用v-if控制 */
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 20px;
+            gap: 20px;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .sidebar {
+            width: 250px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .chat-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            border-radius: 18px;
+            word-wrap: break-word;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background-color: #4299e1;
+            color: white;
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background-color: #2d3748;
+            color: white;
+        }
+
+        .chat-input {
+            padding: 15px;
+            display: flex;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            flex-shrink: 0; /* 防止输入区域被压缩 */
+        }
+
+        .chat-input input {
+            flex: 1;
+            height: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            padding: 0 20px;
+            font-size: 16px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+        }
+
+        .chat-input button {
+            width: 100px;
+            margin-left: 10px;
+            border-radius: 25px;
+            border: none;
+            background-color: #4299e1;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .session-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-shrink: 0; /* 防止头部被压缩 */
+        }
+
+        .session-header h3 {
+            margin: 0;
+            color: white;
+        }
+
+        .session-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .new-session-btn {
+            background-color: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .new-session-btn:hover {
+            background-color: #38a169;
+        }
+
+        .session-list {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-right: 5px;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        /* 自定义滚动条样式 */
+        .session-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .session-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .session-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .session-list::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        /* 聊天消息区域滚动条样式 */
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        /* 历史列表滚动条样式 */
+        .history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .history-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .history-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .history-list::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .session-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .session-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .session-item.active {
+            border-color: #4299e1;
+            background: rgba(66, 153, 225, 0.2);
+        }
+
+        .session-title {
+            color: white;
+            font-weight: 500;
+            margin-bottom: 5px;
+            font-size: 14px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.3;
+        }
+
+        .session-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #a0aec0;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .message-count {
+            color: #4299e1;
+        }
+
+        /* 历史记录页面样式 */
+        .main-container {
+            flex: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .page-header {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            flex-shrink: 0; /* 防止头部被压缩 */
+        }
+
+        .page-title {
+            color: white;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+
+        .search-filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 300px;
+            position: relative;
+        }
+
+        .search-type-toggle {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            gap: 2px;
+            z-index: 10;
+        }
+
+        .toggle-btn {
+            padding: 4px 8px;
+            font-size: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(0, 0, 0, 0.3);
+            color: rgba(255, 255, 255, 0.7);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .toggle-btn.active {
+            background: #4299e1;
+            color: white;
+            border-color: #4299e1;
+        }
+
+        .search-box input {
+            width: 100%;
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 0 20px 0 110px;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+        }
+
+        .search-box input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .search-icon {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-label {
+            color: white;
+            font-size: 14px;
+        }
+
+        .filter-select {
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            padding: 0 10px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 14px;
+        }
+
+        .filter-select option {
+            background: #2d3748;
+            color: white;
+        }
+
+        .history-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .history-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0; /* 防止头部被压缩 */
+        }
+
+        .history-title {
+            color: white;
+            font-size: 18px;
+        }
+
+        .history-count {
+            color: #a0aec0;
+            font-size: 14px;
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            min-height: 0; /* 确保flex子元素可以收缩 */
+        }
+
+        .history-item {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background-color 0.3s;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .history-session-info {
+            color: #4299e1;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .history-user-info {
+            color: #48bb78;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .history-time {
+            color: #a0aec0;
+            font-size: 12px;
+        }
+
+        .qa-pair {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .qa-pair:last-child {
+            margin-bottom: 0;
+        }
+
+        .question {
+            margin-bottom: 10px;
+        }
+
+        .question-label {
+            color: #4299e1;
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .question-text {
+            color: white;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .answer {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 10px;
+        }
+
+        .answer-label {
+            color: #48bb78;
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .answer-text {
+            color: #e2e8f0;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .empty-state {
+            padding: 60px 20px;
+            text-align: center;
+            color: #a0aec0;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .empty-text {
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        .empty-subtext {
+            font-size: 14px;
+            opacity: 0.7;
+        }
+
+        .loading {
+            padding: 40px;
+            text-align: center;
+            color: #a0aec0;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #4299e1;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 知识库页面样式 */
+        .knowledge-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .knowledge-filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .knowledge-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .knowledge-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .knowledge-title {
+            color: white;
+            font-size: 18px;
+        }
+
+        .knowledge-count {
+            color: #a0aec0;
+            font-size: 14px;
+        }
+
+        .knowledge-list {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            min-height: 0;
+        }
+
+        .knowledge-item {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background-color 0.3s;
+        }
+
+        .knowledge-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .knowledge-item:last-child {
+            border-bottom: none;
+        }
+
+        .knowledge-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .knowledge-category {
+            color: #4299e1;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .knowledge-tags {
+            color: #48bb78;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .knowledge-time {
+            color: #a0aec0;
+            font-size: 12px;
+        }
+
+        .knowledge-content {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .knowledge-question {
+            margin-bottom: 10px;
+        }
+
+        .knowledge-answer {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 10px;
+        }
+
+        .knowledge-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .action-btn.small {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        /* 模态框样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: #2d3748;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            color: white;
+            margin: 0;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #a0aec0;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close:hover {
+            color: white;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            color: white;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 14px;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-group input::placeholder,
+        .form-group textarea::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .page-btn {
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .page-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .page-btn.active {
+            background: #4299e1;
+            border-color: #4299e1;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 自定义滚动条 */
+        .history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .history-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .history-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        .history-list::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .search-filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                min-width: auto;
+            }
+
+            .filter-group {
+                justify-content: space-between;
+            }
+
+            .history-meta {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <header class="header">
+        <div class="logo">AI客服系统</div>
+        <nav class="nav-links">
+            <a href="javascript:void(0)" :class="{ active: currentPage === 'chat' }" @click="switchPage('chat')">聊天</a>
+            <a href="javascript:void(0)" :class="{ active: currentPage === 'history' }" @click="switchPage('history')">历史记录</a>
+            <a href="javascript:void(0)" :class="{ active: currentPage === 'know' }" @click="switchPage('know')">知识库</a>
+        </nav>
+        <div class="user-info">
+            <span>欢迎，{{ username }}</span>
+            <button class="logout-btn" @click="logout">退出</button>
+        </div>
+    </header>
+
+    <!-- 聊天页面 -->
+    <div class="chat-container" v-if="currentPage === 'chat'">
+        <aside class="sidebar">
+            <div class="session-header">
+                <h3>历史会话</h3>
+                <div class="session-actions">
+                    <button class="new-session-btn" @click="createNewSession">新会话</button>
+                </div>
+            </div>
+            <div class="session-list">
+                <div v-for="session in sessions" 
+                     :key="session.sessionId" 
+                     :class="['session-item', { active: currentSessionId === session.sessionId }]"
+                     @click="switchSession(session.sessionId)">
+                    <div class="session-title">{{ session.title }}</div>
+                    <div class="session-info">
+                        <span class="message-count">{{ session.messageCount }}条消息</span>
+                        <span class="session-time">{{ formatTime(session.lastMessageTime) }}</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="chat-main">
+            <div class="chat-messages">
+                <div v-for="(message, index) in messages"
+                     :key="index"
+                     :class="['message', message.sender]">
+                    {{ message.text }}
+                </div>
+            </div>
+
+            <div class="chat-input">
+                <button @click="toggleModel" :class="['model-toggle-btn', useLocalModel ? 'local' : 'network']">{{ useLocalModel ? '本地' : '网络' }}</button>
+                <input type="text"
+                       v-model="inputMessage"
+                       placeholder="请输入您的问题"
+                       @keyup.enter="sendMessage">
+                <button @click="sendMessage">发送</button>
+            </div>
+        </main>
+    </div>
+
+    <!-- 历史记录页面 -->
+    <div class="main-container" v-if="currentPage === 'history'">
+        <div class="page-header">
+            <h1 class="page-title">问答历史记录</h1>
+            <div class="search-filters">
+                <div class="search-box">
+                    <div class="search-type-toggle">
+                        <button class="toggle-btn" 
+                                :class="{ active: searchType === 'content' }"
+                                @click="setSearchType('content')">
+                            内容
+                        </button>
+                        <button class="toggle-btn" 
+                                :class="{ active: searchType === 'user' }"
+                                @click="setSearchType('user')">
+                            用户
+                        </button>
+                    </div>
+                    <input type="text" 
+                           v-model="searchKeyword" 
+                           :placeholder="searchType === 'content' ? '搜索问题或答案...' : '搜索用户名...'"
+                           @input="onSearchInput">
+                    <span class="search-icon">🔍</span>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-label">会话:</span>
+                    <select v-model="selectedSession" @change="onSessionChange" class="filter-select">
+                        <option value="">全部会话</option>
+                        <option v-for="session in historyData" :key="session.sessionId" :value="session.sessionId">
+                            {{ session.title }}
+                        </option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-label">时间:</span>
+                    <select v-model="timeFilter" @change="onTimeFilterChange" class="filter-select">
+                        <option value="">全部时间</option>
+                        <option value="today">今天</option>
+                        <option value="week">本周</option>
+                        <option value="month">本月</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="history-container">
+            <div class="history-header">
+                <h2 class="history-title">历史记录</h2>
+                <span class="history-count">共 {{ filteredHistory.length }} 条记录</span>
+            </div>
+
+            <div v-if="historyLoading" class="loading">
+                <div class="loading-spinner"></div>
+                <div>加载中...</div>
+            </div>
+
+            <div v-else-if="filteredHistory.length === 0" class="empty-state">
+                <div class="empty-text">暂无历史记录</div>
+                <div class="empty-subtext">开始聊天后，您的问答记录将显示在这里</div>
+            </div>
+
+            <div v-else class="history-list">
+                <div v-for="qa in paginatedHistory" :key="qa.id" class="history-item">
+                    <div class="history-meta">
+                        <span class="history-session-info">会话: {{ qa.sessionTitle }}</span>
+                        <span class="history-user-info">用户: {{ qa.username }}</span>
+                        <span class="history-time">{{ formatTime(qa.askTime) }}</span>
+                    </div>
+                    <div class="qa-pair">
+                        <div class="question">
+                            <div class="question-label">问题</div>
+                            <div class="question-text">{{ qa.question }}</div>
+                        </div>
+                        <div class="answer">
+                            <div class="answer-label">回答</div>
+                            <div class="answer-text">{{ qa.answer }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="totalPages > 1" class="pagination">
+                <button class="page-btn" 
+                        :disabled="currentHistoryPage === 1" 
+                        @click="changeHistoryPage(currentHistoryPage - 1)">
+                    上一页
+                </button>
+                <button v-for="page in visibleHistoryPages" 
+                        :key="page"
+                        :class="['page-btn', { active: page === currentHistoryPage }]"
+                        @click="changeHistoryPage(page)">
+                    {{ page }}
+                </button>
+                <button class="page-btn" 
+                        :disabled="currentHistoryPage === totalPages" 
+                        @click="changeHistoryPage(currentHistoryPage + 1)">
+                    下一页
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 知识库页面 -->
+    <div class="main-container" v-if="currentPage === 'know'">
+        <div class="page-header">
+            <h1 class="page-title">知识库管理</h1>
+            <div class="knowledge-actions">
+                <button class="action-btn primary" @click="showCreateModal = true">
+                    <span>➕</span> 新建知识
+                </button>
+                <button class="action-btn warning" @click="importFromHistory">
+                    <span>📥</span> 导入历史
+                </button>
+            </div>
+        </div>
+
+        <div class="knowledge-filters">
+            <div class="search-box">
+                <input type="text" 
+                       v-model="knowledgeSearchKeyword" 
+                       placeholder="搜索知识库..."
+                       @input="onKnowledgeSearch">
+                <span class="search-icon">🔍</span>
+            </div>
+        </div>
+
+        <div class="knowledge-container">
+            <div class="knowledge-header">
+                <h2 class="knowledge-title">知识条目</h2>
+                <span class="knowledge-count">共 {{ filteredKnowledge.length }} 条</span>
+            </div>
+
+            <div v-if="knowledgeLoading" class="loading">
+                <div class="loading-spinner"></div>
+                <div>加载中...</div>
+            </div>
+
+            <div v-else-if="filteredKnowledge.length === 0" class="empty-state">
+                <div class="empty-text">暂无知识条目</div>
+                <div class="empty-subtext">点击"新建知识"或"导入历史"来添加知识条目</div>
+            </div>
+
+            <div v-else class="knowledge-list">
+                <div v-for="knowledge in paginatedKnowledge" :key="knowledge.id" class="knowledge-item">
+                    <div class="knowledge-meta">
+                        <span class="knowledge-time">{{ formatTime(knowledge.updateTime) }}</span>
+                    </div>
+                    <div class="knowledge-content">
+                        <div class="knowledge-question">
+                            <div class="question-label">问题</div>
+                            <div class="question-text">{{ knowledge.question }}</div>
+                        </div>
+                        <div class="knowledge-answer">
+                            <div class="answer-label">答案</div>
+                            <div class="answer-text">{{ knowledge.answer }}</div>
+                        </div>
+                    </div>
+                    <div class="knowledge-actions">
+                        <button class="action-btn small primary" @click="editKnowledge(knowledge)">
+                            编辑
+                        </button>
+                        <button class="action-btn small danger" @click="deleteKnowledge(knowledge.id)">
+                            删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="knowledgeTotalPages > 1" class="pagination">
+                <button class="page-btn" 
+                        :disabled="currentKnowledgePage === 1" 
+                        @click="changeKnowledgePage(currentKnowledgePage - 1)">
+                    上一页
+                </button>
+                <button v-for="page in visibleKnowledgePages" 
+                        :key="page"
+                        :class="['page-btn', { active: page === currentKnowledgePage }]"
+                        @click="changeKnowledgePage(page)">
+                    {{ page }}
+                </button>
+                <button class="page-btn" 
+                        :disabled="currentKnowledgePage === knowledgeTotalPages" 
+                        @click="changeKnowledgePage(currentKnowledgePage + 1)">
+                    下一页
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 知识编辑模态框 -->
+    <div v-if="showCreateModal || showEditModal" class="modal-overlay" @click="closeModal">
+        <div class="modal-content" @click.stop>
+            <div class="modal-header">
+                <h3>{{ showCreateModal ? '新建知识' : '编辑知识' }}</h3>
+                <button class="modal-close" @click="closeModal">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>问题:</label>
+                    <textarea v-model="editingKnowledge.question" 
+                              placeholder="请输入问题..."
+                              rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>答案:</label>
+                    <textarea v-model="editingKnowledge.answer" 
+                              placeholder="请输入答案..."
+                              rows="5"></textarea>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button class="action-btn" @click="closeModal">取消</button>
+                <button class="action-btn primary" @click="saveKnowledge">
+                    {{ showCreateModal ? '创建' : '保存' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            userId: '',
+            username: '',
+            messages: [],
+            sessions: [],
+            inputMessage: '',
+            currentSessionId: null,
+            // 页面切换
+            currentPage: 'chat',
+            // 历史记录相关
+            historyData: [],
+            searchKeyword: '',
+            searchType: 'content', // 'content' 或 'user'
+            selectedSession: '',
+            timeFilter: '',
+            currentHistoryPage: 1,
+            pageSize: 10,
+            historyLoading: false,
+            searchTimeout: null,
+            // 知识库相关
+            knowledgeList: [],
+            knowledgeSearchKeyword: '',
+            currentKnowledgePage: 1,
+            knowledgeLoading: false,
+            showCreateModal: false,
+            showEditModal: false,
+            editingKnowledge: {
+                id: null,
+                question: '',
+                answer: ''
+            },
+            useLocalModel: false, // 新增，默认网络模型
+        },
+        computed: {
+            // 将按会话分组的数据转换为平铺的对话记录
+            flattenedHistory() {
+                const flattened = [];
+                
+                for (const session of this.historyData) {
+                    for (const qa of session.qaList) {
+                        flattened.push({
+                            id: qa.id,
+                            sessionId: session.sessionId,
+                            sessionTitle: session.title,
+                            userId: qa.userId,
+                            username: qa.username,
+                            question: qa.question,
+                            answer: qa.answer,
+                            askTime: qa.askTime,
+                            lastMessageTime: session.lastMessageTime
+                        });
+                    }
+                }
+                
+                return flattened;
+            },
+            
+            // 知识库相关计算属性
+            filteredKnowledge() {
+                let filtered = this.knowledgeList;
+                
+                // 按关键词搜索
+                if (this.knowledgeSearchKeyword.trim()) {
+                    const keyword = this.knowledgeSearchKeyword.toLowerCase();
+                    filtered = filtered.filter(k => 
+                        k.question.toLowerCase().includes(keyword) ||
+                        k.answer.toLowerCase().includes(keyword)
+                    );
+                }
+                
+                return filtered;
+            },
+            
+            paginatedKnowledge() {
+                const start = (this.currentKnowledgePage - 1) * this.pageSize;
+                const end = start + this.pageSize;
+                return this.filteredKnowledge.slice(start, end);
+            },
+            
+            knowledgeTotalPages() {
+                return Math.ceil(this.filteredKnowledge.length / this.pageSize);
+            },
+            
+            visibleKnowledgePages() {
+                const pages = [];
+                const total = this.knowledgeTotalPages;
+                const current = this.currentKnowledgePage;
+                
+                let start = Math.max(1, current - 2);
+                let end = Math.min(total, current + 2);
+                
+                if (end - start < 4) {
+                    if (start === 1) {
+                        end = Math.min(total, start + 4);
+                    } else {
+                        start = Math.max(1, end - 4);
+                    }
+                }
+                
+                for (let i = start; i <= end; i++) {
+                    pages.push(i);
+                }
+                
+                return pages;
+            },
+            
+            filteredHistory() {
+                let filtered = this.flattenedHistory;
+
+                // 按会话筛选
+                if (this.selectedSession) {
+                    filtered = filtered.filter(h => h.sessionId === this.selectedSession);
+                }
+
+                // 按关键词搜索
+                if (this.searchKeyword.trim()) {
+                    const keyword = this.searchKeyword.toLowerCase();
+                    if (this.searchType === 'content') {
+                        // 搜索问题或答案内容
+                        filtered = filtered.filter(h => 
+                            h.question.toLowerCase().includes(keyword) ||
+                            h.answer.toLowerCase().includes(keyword)
+                        );
+                    } else if (this.searchType === 'user') {
+                        // 搜索用户名 - 精确匹配
+                        filtered = filtered.filter(h => 
+                            h.username.toLowerCase() === keyword
+                        );
+                    }
+                }
+
+                // 按时间筛选
+                if (this.timeFilter) {
+                    const now = new Date();
+                    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+                    const monthAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+                    filtered = filtered.filter(h => {
+                        const askTime = new Date(h.askTime);
+                        switch (this.timeFilter) {
+                            case 'today':
+                                return askTime >= today;
+                            case 'week':
+                                return askTime >= weekAgo;
+                            case 'month':
+                                return askTime >= monthAgo;
+                            default:
+                                return true;
+                        }
+                    });
+                }
+
+                // 按时间倒序排序
+                return filtered.sort((a, b) => new Date(b.askTime) - new Date(a.askTime));
+            },
+            totalPages() {
+                return Math.ceil(this.filteredHistory.length / this.pageSize);
+            },
+            visibleHistoryPages() {
+                const pages = [];
+                const start = Math.max(1, this.currentHistoryPage - 2);
+                const end = Math.min(this.totalPages, this.currentHistoryPage + 2);
+                
+                for (let i = start; i <= end; i++) {
+                    pages.push(i);
+                }
+                return pages;
+            },
+            paginatedHistory() {
+                const start = (this.currentHistoryPage - 1) * this.pageSize;
+                const end = start + this.pageSize;
+                return this.filteredHistory.slice(start, end);
+            }
+        },
+        mounted() {
+            // 从localStorage获取用户信息
+            this.userId = localStorage.getItem('userId');
+            this.username = localStorage.getItem('username');
+
+            if (!this.userId || !this.username) {
+                alert('请先登录');
+                window.location.href = '/auth.html';
+                return;
+            }
+
+            // 检查URL哈希路由
+            this.handleRoute();
+            
+            // 监听哈希变化
+            window.addEventListener('hashchange', this.handleRoute);
+
+            // 加载会话列表
+            this.loadSessions();
+            
+            // 加载知识库数据
+            this.loadKnowledgeData();
+        },
+        methods: {
+            handleRoute() {
+                const hash = window.location.hash || '#/chat';
+                const page = hash.substring(2); // 去掉 '#/'
+                
+                if (page === 'chat' || page === 'history' || page === 'know') {
+                    this.currentPage = page;
+                    if (page === 'history' && this.historyData.length === 0) {
+                        this.loadHistoryData();
+                    } else if (page === 'know' && this.knowledgeList.length === 0) {
+                        this.loadKnowledgeData();
+                    }
+                } else {
+                    // 如果没有哈希路由，默认显示聊天页面
+                    this.currentPage = 'chat';
+                    // 不设置哈希，保持URL干净
+                }
+            },
+
+            switchPage(page) {
+                this.currentPage = page;
+                
+                // 设置哈希路由
+                if (page === 'history') {
+                    window.location.hash = '#/history';
+                    if (this.historyData.length === 0) {
+                        this.loadHistoryData();
+                    }
+                } else if (page === 'know') {
+                    window.location.hash = '#/know';
+                    if (this.knowledgeList.length === 0) {
+                        this.loadKnowledgeData();
+                    }
+                } else {
+                    // 切换到聊天页面时，移除哈希
+                    window.location.hash = '';
+                }
+            },
+
+            async loadHistoryData() {
+                this.historyLoading = true;
+                try {
+                    console.log('开始加载历史数据，用户ID:', this.userId);
+                    
+                    const response = await axios.get(`http://localhost:8081/api/chat/history?userId=${this.userId}`);
+                    console.log('历史数据API响应:', response.data);
+                    
+                    if (response.data.success) {
+                        this.historyData = response.data.data.history || [];
+                        console.log('加载历史数据成功，共', this.historyData.length, '条记录');
+                    } else {
+                        console.error('API返回失败:', response.data.message);
+                    }
+                } catch (error) {
+                    console.error('加载历史数据失败:', error);
+                } finally {
+                    this.historyLoading = false;
+                }
+            },
+
+            setSearchType(type) {
+                this.searchType = type;
+                this.currentHistoryPage = 1; // 重置到第一页
+            },
+
+            onSearchInput() {
+                // 防抖搜索
+                clearTimeout(this.searchTimeout);
+                this.searchTimeout = setTimeout(() => {
+                    this.currentHistoryPage = 1; // 重置到第一页
+                }, 300);
+            },
+
+            onSessionChange() {
+                this.currentHistoryPage = 1; // 重置到第一页
+            },
+
+            onTimeFilterChange() {
+                this.currentHistoryPage = 1; // 重置到第一页
+            },
+
+            changeHistoryPage(page) {
+                if (page >= 1 && page <= this.totalPages) {
+                    this.currentHistoryPage = page;
+                }
+            },
+            
+            // 知识库相关方法
+            async loadKnowledgeData() {
+                this.knowledgeLoading = true;
+                try {
+                    const response = await axios.get('http://localhost:8081/api/knowledge/list');
+                    if (response.data.success) {
+                        this.knowledgeList = response.data.data.knowledgeList || [];
+                    }
+                } catch (error) {
+                    console.error('加载知识库失败:', error);
+                } finally {
+                    this.knowledgeLoading = false;
+                }
+            },
+            
+
+            
+            onKnowledgeSearch() {
+                this.currentKnowledgePage = 1;
+            },
+            
+
+            
+            changeKnowledgePage(page) {
+                if (page >= 1 && page <= this.knowledgeTotalPages) {
+                    this.currentKnowledgePage = page;
+                }
+            },
+            
+            editKnowledge(knowledge) {
+                this.editingKnowledge = {
+                    id: knowledge.id,
+                    question: knowledge.question,
+                    answer: knowledge.answer
+                };
+                this.showEditModal = true;
+            },
+            
+            closeModal() {
+                this.showCreateModal = false;
+                this.showEditModal = false;
+                this.editingKnowledge = {
+                    id: null,
+                    question: '',
+                    answer: ''
+                };
+            },
+            
+            async saveKnowledge() {
+                if (!this.editingKnowledge.question.trim() || !this.editingKnowledge.answer.trim()) {
+                    alert('问题和答案不能为空');
+                    return;
+                }
+                
+                try {
+                    if (this.showCreateModal) {
+                        // 创建新知识
+                        const response = await axios.post('http://localhost:8081/api/knowledge/create', {
+                            userId: Number(this.userId), // 新增 userId
+                            question: this.editingKnowledge.question,
+                            answer: this.editingKnowledge.answer
+                        });
+                        
+                        if (response.data.success) {
+                            alert('创建知识条目成功，已自动同步到缓存');
+                            this.closeModal();
+                            this.loadKnowledgeData();
+                        } else {
+                            alert('创建失败: ' + response.data.message);
+                        }
+                    } else {
+                        // 更新知识
+                        const response = await axios.post('http://localhost:8081/api/knowledge/update', {
+                            userId: Number(this.userId), // 新增 userId
+                            id: this.editingKnowledge.id,
+                            question: this.editingKnowledge.question,
+                            answer: this.editingKnowledge.answer
+                        });
+                        
+                        if (response.data.success) {
+                            alert('更新知识条目成功，已自动同步到缓存');
+                            this.closeModal();
+                            this.loadKnowledgeData();
+                        } else {
+                            alert('更新失败: ' + response.data.message);
+                        }
+                    }
+                } catch (error) {
+                    alert('操作失败: ' + error.message);
+                }
+            },
+            
+            async deleteKnowledge(id) {
+                if (!confirm('确定要删除这个知识条目吗？')) {
+                    return;
+                }
+                
+                try {
+                    const response = await axios.post('http://localhost:8081/api/knowledge/delete', { id, userId: Number(this.userId) });
+                    if (response.data.success) {
+                        alert('删除知识条目成功');
+                        this.loadKnowledgeData();
+                    } else {
+                        alert('删除失败: ' + response.data.message);
+                    }
+                } catch (error) {
+                    alert('删除失败: ' + error.message);
+                }
+            },
+            
+            async importFromHistory() {
+                if (!confirm('确定要从历史记录导入知识吗？这将导入所有历史问答记录。')) {
+                    return;
+                }
+                
+                try {
+                    const response = await axios.post('http://localhost:8081/api/knowledge/import', { userId: Number(this.userId) });
+                    if (response.data.success) {
+                        alert('导入成功: ' + response.data.data.message);
+                        this.loadKnowledgeData();
+                    } else {
+                        alert('导入失败: ' + response.data.message);
+                    }
+                } catch (error) {
+                    alert('导入失败: ' + error.message);
+                }
+            },
+
+            async loadSessions() {
+                try {
+                    console.log('开始加载会话列表，用户ID:', this.userId);
+                    
+                    const response = await axios.get(`http://localhost:8081/api/chat/sessions?userId=${this.userId}`);
+                    console.log('会话列表API响应:', response.data);
+                    
+                    if (response.data.success) {
+                        this.sessions = response.data.data.sessions;
+                        console.log('加载会话列表成功，共', this.sessions.length, '个会话');
+                        
+                        // 如果有会话，选择第一个会话
+                        if (this.sessions.length > 0 && !this.currentSessionId) {
+                            this.currentSessionId = this.sessions[0].sessionId;
+                            this.loadSessionHistory();
+                        } else if (this.sessions.length === 0) {
+                            // 如果没有会话，创建新会话
+                            this.createNewSession();
+                        }
+                    } else {
+                        console.error('API返回失败:', response.data.message);
+                        // 显示错误消息而不是创建新会话
+                        this.messages = [
+                            { text: '加载会话列表失败，请刷新页面重试', sender: 'bot' }
+                        ];
+                    }
+                } catch (error) {
+                    console.error('加载会话列表失败:', error);
+                    // 显示错误消息而不是创建新会话
+                    this.messages = [
+                        { text: '网络连接失败，请检查后端服务是否正常运行', sender: 'bot' }
+                    ];
+                }
+            },
+
+            async loadSessionsWithoutCreate() {
+                try {
+                    console.log('开始加载会话列表，用户ID:', this.userId);
+                    
+                    const response = await axios.get(`http://localhost:8081/api/chat/sessions?userId=${this.userId}`);
+                    console.log('会话列表API响应:', response.data);
+                    
+                    if (response.data.success) {
+                        this.sessions = response.data.data.sessions;
+                        console.log('加载会话列表成功，共', this.sessions.length, '个会话');
+                    } else {
+                        console.error('API返回失败:', response.data.message);
+                    }
+                } catch (error) {
+                    console.error('加载会话列表失败:', error);
+                }
+            },
+
+            async loadSessionHistory() {
+                if (!this.currentSessionId) {
+                    console.log('没有当前会话ID');
+                    return;
+                }
+
+                try {
+                    console.log('开始加载会话历史，会话ID:', this.currentSessionId);
+                    
+                    const response = await axios.get(`http://localhost:8081/api/chat/session?userId=${this.userId}&sessionId=${this.currentSessionId}`);
+                    console.log('会话历史API响应:', response.data);
+                    
+                    if (response.data.success) {
+                        const historyList = response.data.data.history;
+                        console.log('会话历史列表:', historyList);
+                        
+                        // 清空当前消息
+                        this.messages = [];
+                        
+                        if (historyList && historyList.length > 0) {
+                            console.log('加载会话历史，共', historyList.length, '条记录');
+                            historyList.forEach((qa, index) => {
+                                console.log(`加载第${index + 1}条记录:`, qa.question, '->', qa.answer);
+                                this.messages.push({
+                                    text: qa.question,
+                                    sender: 'user'
+                                });
+                                this.messages.push({
+                                    text: qa.answer,
+                                    sender: 'bot'
+                                });
+                            });
+                        } else {
+                            console.log('没有历史记录，显示欢迎消息');
+                            this.messages.push({
+                                text: '您好，我是AI客服，请问有什么可以帮您？',
+                                sender: 'bot'
+                            });
+                            // 新增：自动写入历史记录和缓存（直接存储，不发给AI）
+                            try {
+                                await axios.post('http://localhost:8081/api/chat/save-qa', {
+                                    userId: Number(this.userId),
+                                    question: '',
+                                    answer: '您好，我是AI客服，请问有什么可以帮您？',
+                                    sessionId: this.currentSessionId
+                                });
+                            } catch (e) {
+                                console.error('自动写入历史记录和缓存失败:', e);
+                            }
+                        }
+
+                        // 滚动到底部
+                        this.$nextTick(() => {
+                            this.scrollToBottom();
+                        });
+                    } else {
+                        console.error('API返回失败:', response.data.message);
+                        this.messages = [
+                            { text: '您好，我是AI客服，请问有什么可以帮您？', sender: 'bot' }
+                        ];
+                    }
+                } catch (error) {
+                    console.error('加载会话历史失败:', error);
+                    this.messages = [
+                        { text: '您好，我是AI客服，请问有什么可以帮您？', sender: 'bot' }
+                    ];
+                }
+            },
+
+            async createNewSession() {
+                try {
+                    console.log('创建新会话');
+                    // 检查创建前的缓存状态
+                    if (this.currentSessionId && this.currentSessionId.trim() !== '') {
+                        try {
+                            const statusResponse = await axios.get(`http://localhost:8081/api/chat/cache-status?sessionId=${this.currentSessionId}`);
+                            console.log('创建前缓存状态:', statusResponse.data);
+                        } catch (error) {
+                            console.error('获取缓存状态失败:', error);
+                        }
+                    }
+                    // 删除当前会话的缓存（如果有的话）
+                    if (this.currentSessionId && this.currentSessionId.trim() !== '') {
+                        try {
+                            console.log('删除当前会话缓存:', this.currentSessionId);
+                            const clearResponse = await axios.post(`http://localhost:8081/api/chat/clear-session-cache?sessionId=${this.currentSessionId}`);
+                            console.log('删除缓存响应:', clearResponse.data);
+                            if (clearResponse.data.success) {
+                                console.log('已删除当前会话的缓存');
+                            } else {
+                                console.error('删除缓存失败:', clearResponse.data.message);
+                            }
+                        } catch (error) {
+                            console.error('删除当前会话缓存失败:', error);
+                        }
+                    } else {
+                        console.log('没有当前会话ID，跳过缓存删除');
+                    }
+                    const response = await axios.post(`http://localhost:8081/api/chat/new-session?userId=${this.userId}`);
+                    console.log('创建新会话API响应:', response.data);
+                    if (response.data.success) {
+                        this.currentSessionId = response.data.data.sessionId;
+                        console.log('新会话创建成功，会话ID:', this.currentSessionId);
+                        // 清空消息并添加欢迎语
+                        this.messages = [
+                            { text: '您好，我是AI客服，请问有什么可以帮您？', sender: 'bot' }
+                        ];
+                        // 新增：自动写入历史记录和缓存（直接存储，不发给AI）
+                        try {
+                            await axios.post('http://localhost:8081/api/chat/save-qa', {
+                                userId: Number(this.userId),
+                                question: '',
+                                answer: '您好，我是AI客服，请问有什么可以帮您？',
+                                sessionId: this.currentSessionId
+                            });
+                        } catch (e) {
+                            console.error('自动写入历史记录和缓存失败:', e);
+                        }
+                        // 重新加载会话列表，但不创建新会话
+                        await this.loadSessionsWithoutCreate();
+                    } else {
+                        console.error('创建新会话失败:', response.data.message);
+                        this.messages = [
+                            { text: '创建新会话失败，请刷新页面重试', sender: 'bot' }
+                        ];
+                    }
+                } catch (error) {
+                    console.error('创建新会话失败:', error);
+                    this.messages = [
+                        { text: '创建新会话失败，请检查网络连接', sender: 'bot' }
+                    ];
+                }
+            },
+
+            async switchSession(sessionId) {
+                console.log('切换会话:', sessionId, '当前会话:', this.currentSessionId);
+                
+                // 检查切换前的缓存状态
+                if (this.currentSessionId && this.currentSessionId.trim() !== '') {
+                    try {
+                        const statusResponse = await axios.get(`http://localhost:8081/api/chat/cache-status?sessionId=${this.currentSessionId}`);
+                        console.log('切换前缓存状态:', statusResponse.data);
+                    } catch (error) {
+                        console.error('获取缓存状态失败:', error);
+                    }
+                }
+                
+                // 删除当前会话的缓存（如果有的话）
+                if (this.currentSessionId && this.currentSessionId.trim() !== '' && this.currentSessionId !== sessionId) {
+                    console.log('准备删除当前会话的缓存:', this.currentSessionId);
+                    try {
+                        const clearResponse = await axios.post(`http://localhost:8081/api/chat/clear-session-cache?sessionId=${this.currentSessionId}`);
+                        console.log('删除缓存响应:', clearResponse.data);
+                        if (clearResponse.data.success) {
+                            console.log('已删除当前会话的缓存，删除记录数:', clearResponse.data.data.deletedCount);
+                        } else {
+                            console.error('删除缓存失败:', clearResponse.data.message);
+                        }
+                    } catch (error) {
+                        console.error('删除会话缓存失败:', error);
+                        // 即使删除缓存失败，也继续切换会话
+                    }
+                } else {
+                    console.log('跳过缓存删除 - 当前会话ID:', this.currentSessionId, '目标会话ID:', sessionId);
+                }
+                
+                // 切换会话并导入缓存
+                try {
+                    console.log('准备切换会话:', sessionId);
+                    const response = await axios.post(`http://localhost:8081/api/chat/switch-session?userId=${this.userId}&sessionId=${sessionId}`);
+                    console.log('切换会话响应:', response.data);
+                    if (response.data.success) {
+                        console.log('会话切换成功:', response.data.data.message);
+                        this.currentSessionId = sessionId;
+                        await this.loadSessionHistory();
+                    } else {
+                        console.error('切换会话失败:', response.data.message);
+                        // 显示错误消息
+                        this.messages = [
+                            { text: '切换会话失败: ' + response.data.message, sender: 'bot' }
+                        ];
+                    }
+                } catch (error) {
+                    console.error('切换会话失败:', error);
+                    this.messages = [
+                        { text: '切换会话失败，请检查网络连接', sender: 'bot' }
+                    ];
+                }
+            },
+
+            async sendMessage() {
+                if (!this.inputMessage.trim()) return;
+
+                // 添加用户消息
+                this.messages.push({
+                    text: this.inputMessage,
+                    sender: 'user'
+                });
+                const userMsg = this.inputMessage;
+                this.inputMessage = '';
+
+                // 添加一个空的bot消息，准备流式拼接
+                const botMsg = { text: '', sender: 'bot' };
+                this.messages.push(botMsg);
+
+                // 构造SSE流式请求（POST + body）
+                const chatRequest = {
+                    userId: Number(this.userId),
+                    message: userMsg,
+                    sessionId: this.currentSessionId,
+                    useLocalModel: this.useLocalModel, // 新增
+                    stream: true // 新增，通知后端流式输出
+                };
+
+                // 关闭上一个EventSource（如果有）
+                if (this.eventSource) {
+                    this.eventSource.close();
+                }
+
+                // 用fetch创建SSE连接（polyfill EventSource for POST）
+                fetch('http://localhost:8081/api/chat/stream', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(chatRequest)
+                }).then(response => {
+                    if (!response.body) throw new Error('No response body');
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder('utf-8');
+                    let buffer = '';
+                    const read = () => {
+                        reader.read().then(({ done, value }) => {
+                            if (done) return;
+                            buffer += decoder.decode(value, { stream: true });
+                            let lines = buffer.split('\n');
+                            buffer = lines.pop(); // 最后一行可能不完整
+                            for (let line of lines) {
+                                if (line.startsWith('data:')) {
+                                    const data = line.replace(/^data:/, '').trim();
+                                    if (data === '[END]') {
+                                        // 结束
+                                        return;
+                                    }
+                                    botMsg.text += data;
+                                    this.$forceUpdate();
+                                    this.scrollToBottom();
+                                }
+                            }
+                            read();
+                        });
+                    };
+                    read();
+                }).catch(err => {
+                    botMsg.text += '\n[流式连接失败]';
+                    this.$forceUpdate();
+                });
+            },
+
+            scrollToBottom() {
+                const container = document.querySelector('.chat-messages');
+                container.scrollTop = container.scrollHeight;
+            },
+
+            logout() {
+                // 先清除当前会话的缓存
+                if (this.currentSessionId && this.currentSessionId.trim() !== '') {
+                    try {
+                        console.log('退出登录前清除当前会话缓存:', this.currentSessionId);
+                        axios.post(`http://localhost:8081/api/chat/clear-session-cache?sessionId=${this.currentSessionId}`)
+                            .then(response => {
+                                console.log('清除缓存响应:', response.data);
+                            })
+                            .catch(error => {
+                                console.error('清除缓存失败:', error);
+                            });
+                    } catch (error) {
+                        console.error('清除当前会话缓存失败:', error);
+                    }
+                }
+                
+                // 调用后端退出登录接口，清除所有缓存
+                try {
+                    console.log('调用退出登录接口');
+                    axios.post(`http://localhost:8081/api/auth/logout?userId=${this.userId}`)
+                        .then(response => {
+                            console.log('退出登录响应:', response.data);
+                            if (response.data.success) {
+                                console.log('退出登录成功，已清除所有缓存');
+                            }
+                        })
+                        .catch(error => {
+                            console.error('退出登录失败:', error);
+                        });
+                } catch (error) {
+                    console.error('调用退出登录接口失败:', error);
+                }
+                
+                // 清除用户信息
+                localStorage.removeItem('userId');
+                localStorage.removeItem('username');
+                window.location.href = '/auth.html';
+            },
+
+            formatTime(timestamp) {
+                if (!timestamp) return 'N/A';
+                const date = new Date(timestamp);
+                const now = new Date();
+                const diffMinutes = (now - date) / (1000 * 60);
+
+                if (diffMinutes < 60) {
+                    return `${Math.floor(diffMinutes)}分钟前`;
+                } else if (diffMinutes < 24 * 60) {
+                    return `${Math.floor(diffMinutes / 60)}小时前`;
+                } else {
+                    return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                }
+            },
+
+            showError(message) {
+                this.messages.push({
+                    text: `错误: ${message}`,
+                    sender: 'bot'
+                });
+            },
+
+            toggleModel() {
+                this.useLocalModel = !this.useLocalModel;
+            }
+        }
+    });
+</script>
+</body>
+</html>
